@@ -74,8 +74,8 @@ def _card(item):
         parts.append(_metric("+" + str(data.get("today_credit")), "今日积分"))
     if data.get("streak_days") is not None:
         parts.append(_metric(str(data.get("streak_days")), "连续天数"))
-    if data.get("total_credits") is not None:
-        parts.append(_metric(str(data.get("total_credits")), "累计积分"))
+    remaining = data.get("credits_remaining")
+    parts.append(_metric(str(remaining) if remaining is not None else "—", "剩余积分"))
     metrics = "".join(parts)
 
     row = (
