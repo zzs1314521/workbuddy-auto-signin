@@ -39,4 +39,4 @@ jobs:
         env:
           PUSHPLUS_TOKEN: ${{ secrets.PUSHPLUS_TOKEN }}
           JOB_STATUS: ${{ job.status }}
-        run: python3 notify_pushplus.py
+        run: NOW_TEXT="$(TZ=Asia/Shanghai date '+%Y-%m-%d %H:%M') 北京时间" python3 notify_pushplus.py
