@@ -44,17 +44,20 @@ def _run_one(account, index):
         _log(f"[{index}] 跳过：缺少 uid 或 access_token")
         return 1
 
-    session = {
-        "auth": {"accessToken": token, "domain": domain},
-        "account": {"uid": uid},
-    }
+    endpoint = str(account.get("endpoint") or "").strip()
+    if not endpoint and "workbuddy.ai" in domain:
+        endpoint = "https://www.workbuddy.ai"
+    auth = {"accessToken": token, "domain": domain}
+    if endpoint:
+        auth["endpoint"] = endpoint
+    session = {"auth": auth, "account": {"uid": uid}}
     fd, path = tempfile.mkstemp(prefix="workbuddy-auth-", suffix=".json")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
             json.dump(session, handle)
         env = dict(os.environ, WORKBUDDY_AUTH_FILE=path)
         proc = subprocess.run(
-            [sys.executable, "signin.py", "daily"],
+            [sys.executable, "signin.py", "auto"],
             env=env, capture_output=True, text=True, timeout=600,
         )
     finally:
