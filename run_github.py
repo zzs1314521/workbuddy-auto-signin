@@ -1,0 +1,80 @@
+#!/usr/bin/env python3
+"""GitHub Actions 多账号入口：把 WORKBUDDY_ACCOUNTS 里的每个账号逐个交给 signin.py。"""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+
+
+def _accounts_from_env():
+    raw = os.environ.get("WORKBUDDY_ACCOUNTS", "").strip()
+    if not raw:
+        raise SystemExit("缺少 secret WORKBUDDY_ACCOUNTS（JSON 数组）")
+    data = json.loads(raw)
+    if isinstance(data, dict):
+        data = data.get("accounts", [data])
+    if not isinstance(data, list):
+        raise SystemExit("WORKBUDDY_ACCOUNTS 需要是 JSON 数组")
+    return data
+
+
+def _run_one(account, index):
+    uid = str(account.get("uid") or "").strip()
+    token = str(account.get("access_token") or account.get("accessToken") or "").strip()
+    domain = str(account.get("domain") or "www.codebuddy.cn").strip()
+    nickname = account.get("nickname") or ""
+    if not uid or not token:
+        print(f"[{index}] 跳过：缺少 uid 或 access_token")
+        return 1
+
+    session = {
+        "auth": {"accessToken": token, "domain": domain},
+        "account": {"uid": uid},
+    }
+    fd, path = tempfile.mkstemp(prefix="workbuddy-auth-", suffix=".json")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump(session, handle)
+        env = dict(os.environ, WORKBUDDY_AUTH_FILE=path)
+        proc = subprocess.run(
+            [sys.executable, "signin.py", "daily"],
+            env=env, capture_output=True, text=True, timeout=600,
+        )
+    finally:
+        try:
+            os.unlink(path)
+        except OSError:
+            pass
+
+    lines = [line for line in (proc.stdout or "").splitlines() if line.strip()]
+    payload = lines[-1] if lines else ""
+    label = f"{nickname} ({uid[:8]}…)" if nickname else f"{uid[:8]}…"
+    print(f"[{index}] {label}: {payload or '（无输出）'}")
+    if proc.stderr and proc.stderr.strip():
+        print(f"[{index}] stderr: {proc.stderr.strip()[:500]}")
+    return proc.returncode
+
+
+def main():
+    accounts = _accounts_from_env()
+    if not accounts:
+        raise SystemExit("WORKBUDDY_ACCOUNTS 是空数组")
+    failures = 0
+    for index, account in enumerate(accounts, 1):
+        try:
+            code = _run_one(account, index)
+        except subprocess.TimeoutExpired:
+            print(f"[{index}] 超时")
+            code = 1
+        except Exception as exc:  # noqa: BLE001
+            print(f"[{index}] 异常：{type(exc).__name__}")
+            code = 1
+        if code != 0:
+            failures += 1
+    print(f"完成：{len(accounts)} 个账号，{failures} 个需要处理")
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
