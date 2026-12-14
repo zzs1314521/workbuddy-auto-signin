@@ -68,6 +68,7 @@ def _metric(value, label):
 def _card(item):
     data = item["data"]
     report = str(data.get("report") or data.get("result") or "")
+    growth = str(data.get("growth") or "").strip()
     parts = []
     if data.get("today_credit") is not None:
         parts.append(_metric("+" + str(data.get("today_credit")), "今日积分"))
@@ -84,6 +85,8 @@ def _card(item):
         f'<td align="right">{_badge(data)}</td>'
         f'</tr></table>'
         f'<div style="font-size:13px;color:#57606a;margin-top:8px;line-height:1.6;">{html.escape(report)}</div>'
+        + (f'<div style="font-size:12px;color:#57606a;margin-top:6px;line-height:1.5;">'
+           f'🌱 成长中心：{html.escape(growth)}</div>' if growth else "")
         + (f'<div style="margin-top:10px;">{metrics}</div>' if metrics else "")
         + '</div>'
     )
