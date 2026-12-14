@@ -1,0 +1,32 @@
+name: workbuddy-auto-signin
+
+# 每天北京时间 09:30 领取；12:00 再补一次（已签会返回 ALREADY，不会重复领）。
+# GitHub Actions 的 cron 用 UTC：09:30 北京 = 01:30 UTC，12:00 北京 = 04:00 UTC。
+on:
+  schedule:
+    - cron: '30 1 * * *'
+    - cron: '0 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: workbuddy-auto-signin
+  cancel-in-progress: false
+
+jobs:
+  signin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: 运行 WorkBuddy 自动签到
+        env:
+          WORKBUDDY_ACCOUNTS: ${{ secrets.WORKBUDDY_ACCOUNTS }}
+        run: python3 run_github.py
