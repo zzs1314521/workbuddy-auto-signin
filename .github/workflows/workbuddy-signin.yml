@@ -34,16 +34,9 @@ jobs:
           WORKBUDDY_ACCOUNTS: ${{ secrets.WORKBUDDY_ACCOUNTS }}
         run: python3 run_github.py
 
-      - name: 发送邮件通知
+      - name: 推送到 PushPlus（微信）
         if: always()
-        uses: dawidd6/action-send-mail@v3
-        with:
-          server_address: smtp.qq.com
-          server_port: 465
-          secure: true
-          username: 2323303724@qq.com
-          password: ${{ secrets.MAIL_PASSWORD }}
-          from: WorkBuddy 自动签到 <2323303724@qq.com>
-          to: 2323303724@qq.com
-          subject: WorkBuddy 签到结果（${{ job.status == 'success' && '成功' || '需处理' }}）
-          body: file://signin-result.txt
+        env:
+          PUSHPLUS_TOKEN: ${{ secrets.PUSHPLUS_TOKEN }}
+          JOB_STATUS: ${{ job.status }}
+        run: python3 notify_pushplus.py
