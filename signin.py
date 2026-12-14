@@ -791,6 +791,12 @@ def _is_no_chance(msg):
     return "no chance" in m
 
 
+def _is_lottery_disabled(msg):
+    """国际版活动未开放抽奖时服务端返回 lottery disabled，属常态而非故障。"""
+    m = str(msg or "").lower()
+    return "disabled" in m or "not enabled" in m or "未开放" in m
+
+
 def _is_unknown_tier(code, body):
     """连登兑换是否因为"tier 这个值本身不认识"被拒——用于判断要不要换一种写法重试。
 
@@ -1158,9 +1164,12 @@ def run_growth(headers, endpoint):
                 travel = state
                 daily_limit = bool(dig(sbody, "daily_limit_reached"))
             else:
-                parts.append("旅行状态无法识别，跳过开 Buddy 与派出")
-                failures += 1
-                hard_failures += 1
+                if "workbuddy.ai" in (endpoint or ""):
+                    parts.append("国际版无 Buddy 旅行，跳过")
+                else:
+                    parts.append("旅行状态无法识别，跳过开 Buddy 与派出")
+                    failures += 1
+                    hard_failures += 1
         if travel == "arrived":
             record_id = dig(sbody, "record_id")
             ccode, cbody = post(base + "/buddy/travel/claim", headers, {"record_id": record_id})
@@ -1436,6 +1445,8 @@ def run_growth(headers, endpoint):
                         # 次数为 0 是常态（次数来自连登兑换），不是故障：计入失败会让
                         # 轮询每轮强制落盘，还会把常态算进失败统计
                         parts.append("开盲盒：%s" % (msg or "无抽奖机会"))
+                    elif _is_lottery_disabled(msg):
+                        parts.append("开盲盒：%s（国际版未开放）" % msg)
                     else:
                         parts.append("开盲盒失败：%s" % (msg or "HTTP %s" % dcode))
                         failures += 1
