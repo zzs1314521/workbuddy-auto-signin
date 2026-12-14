@@ -6,6 +6,22 @@ import subprocess
 import sys
 import tempfile
 
+SUMMARY_PATH = os.environ.get("SIGNIN_SUMMARY_PATH", "signin-result.txt")
+_lines = []
+
+
+def _log(line):
+    print(line, flush=True)
+    _lines.append(line)
+
+
+def _write_summary():
+    try:
+        with open(SUMMARY_PATH, "w", encoding="utf-8") as handle:
+            handle.write("\n".join(_lines) + "\n")
+    except OSError:
+        pass
+
 
 def _accounts_from_env():
     raw = os.environ.get("WORKBUDDY_ACCOUNTS", "").strip()
@@ -25,7 +41,7 @@ def _run_one(account, index):
     domain = str(account.get("domain") or "www.codebuddy.cn").strip()
     nickname = account.get("nickname") or ""
     if not uid or not token:
-        print(f"[{index}] 跳过：缺少 uid 或 access_token")
+        _log(f"[{index}] 跳过：缺少 uid 或 access_token")
         return 1
 
     session = {
@@ -50,9 +66,9 @@ def _run_one(account, index):
     lines = [line for line in (proc.stdout or "").splitlines() if line.strip()]
     payload = lines[-1] if lines else ""
     label = f"{nickname} ({uid[:8]}…)" if nickname else f"{uid[:8]}…"
-    print(f"[{index}] {label}: {payload or '（无输出）'}")
+    _log(f"[{index}] {label}: {payload or '（无输出）'}")
     if proc.stderr and proc.stderr.strip():
-        print(f"[{index}] stderr: {proc.stderr.strip()[:500]}")
+        _log(f"[{index}] stderr: {proc.stderr.strip()[:500]}")
     return proc.returncode
 
 
@@ -65,14 +81,15 @@ def main():
         try:
             code = _run_one(account, index)
         except subprocess.TimeoutExpired:
-            print(f"[{index}] 超时")
+            _log(f"[{index}] 超时")
             code = 1
         except Exception as exc:  # noqa: BLE001
-            print(f"[{index}] 异常：{type(exc).__name__}")
+            _log(f"[{index}] 异常：{type(exc).__name__}")
             code = 1
         if code != 0:
             failures += 1
-    print(f"完成：{len(accounts)} 个账号，{failures} 个需要处理")
+    _log(f"完成：{len(accounts)} 个账号，{failures} 个需要处理")
+    _write_summary()
     return 1 if failures else 0
 
 
