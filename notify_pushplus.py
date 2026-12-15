@@ -145,6 +145,10 @@ def main():
     except OSError:
         lines = []
     items = _parse(lines)
+    if items and all(str(it["data"].get("result")) == "ALREADY" and not it["data"].get("needs_attention")
+                     for it in items):
+        print("全部账号今日已签到（ALREADY），跳过推送")
+        return 0
     now_text = os.environ.get("NOW_TEXT", "")
     content = build_html(items, os.environ.get("JOB_STATUS", ""), now_text)
     payload = {
